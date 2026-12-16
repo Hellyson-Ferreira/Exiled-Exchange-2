@@ -32,6 +32,10 @@ const POSSIBLE_PATH =
               app.getPath("appData"),
               "Path of Exile 2/Preferences/poe2_production_Config.ini",
             ),
+            path.join(
+              app.getPath("appData"),
+              "Steam/steamapps/common/Path of Exile 2/Preferences/poe2_production_Config.ini",
+            ),
           ]
         : [];
 
