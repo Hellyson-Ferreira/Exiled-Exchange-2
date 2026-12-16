@@ -2,6 +2,11 @@ import type { BrowserWindow } from "electron";
 import { EventEmitter } from "events";
 import { OverlayController, AttachEvent } from "electron-overlay-window";
 
+const DEFAULT_TITLE = "Path of Exile 2";
+// The native macOS client leaves the "2" out of its window title, and the
+// overlay library only attaches on an exact match.
+const DEFAULT_TITLE_MAC = "Path of Exile";
+
 export interface GameWindow {
   on: (event: "active-change", listener: (isActive: boolean) => void) => this;
 }
@@ -32,6 +37,9 @@ export class GameWindow extends EventEmitter {
 
   attach(window: BrowserWindow | undefined, title: string) {
     if (!this._isTracking) {
+      if (process.platform === "darwin" && title === DEFAULT_TITLE) {
+        title = DEFAULT_TITLE_MAC;
+      }
       OverlayController.events.on("focus", () => {
         this.isActive = true;
       });
