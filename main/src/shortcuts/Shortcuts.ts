@@ -224,6 +224,7 @@ export class Shortcuts {
               })
               .catch(() => {});
 
+            this.areaTracker.beforeCopyItem();
             pressKeysToCopyItemText(
               entry.keepModKeys
                 ? entry.shortcut.split(" + ").filter((key) => isModKey(key))

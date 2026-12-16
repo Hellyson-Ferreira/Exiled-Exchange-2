@@ -1,5 +1,5 @@
 import { Rectangle, Point, screen } from "electron";
-import { uIOhook, UiohookMouseEvent } from "uiohook-napi";
+import { uIOhook, UiohookKey, UiohookMouseEvent } from "uiohook-napi";
 import type { OverlayWindow } from "./OverlayWindow";
 import type { ServerEvents } from "../server";
 
@@ -8,6 +8,9 @@ export class WidgetAreaTracker {
   private from!: Point;
   private area!: Rectangle;
   private closeThreshold!: number;
+  // Only used on macOS, see `isHoldKeyPressed`
+  private ctrlReleases = 0;
+
   constructor(
     private server: ServerEvents,
     private overlay: OverlayWindow,
@@ -61,6 +64,22 @@ export class WidgetAreaTracker {
       uIOhook.addListener("mousemove", this.handleMouseMove);
       uIOhook.addListener("mousedown", this.handleMouseDown);
     });
+
+    if (process.platform === "darwin") {
+      uIOhook.on("keyup", (e) => {
+        if (
+          e.keycode === UiohookKey.Ctrl ||
+          e.keycode === UiohookKey.CtrlRight
+        ) {
+          this.ctrlReleases += 1;
+        }
+      });
+    }
+  }
+
+  /** Must be called right before simulating the keys that copy an item. */
+  beforeCopyItem() {
+    this.ctrlReleases = 0;
   }
 
   removeListeners() {
@@ -68,9 +87,19 @@ export class WidgetAreaTracker {
     uIOhook.removeListener("mousedown", this.handleMouseDown);
   }
 
-  private readonly handleMouseMove = (e: UiohookMouseEvent) => {
+  private isHoldKeyPressed(e: UiohookMouseEvent) {
+    if (process.platform === "darwin" && this.holdKey === "Ctrl") {
+      // Copying an item on macOS simulates a release of Ctrl, after which
+      // `e.ctrlKey` is false even if the user is still holding the key. The
+      // first release is the simulated one, the second is the user's.
+      return this.ctrlReleases < 2;
+    }
     const modifier = e.ctrlKey ? "Ctrl" : e.altKey ? "Alt" : undefined;
-    if (!this.overlay.isInteractable && modifier !== this.holdKey) {
+    return modifier === this.holdKey;
+  }
+
+  private readonly handleMouseMove = (e: UiohookMouseEvent) => {
+    if (!this.overlay.isInteractable && !this.isHoldKeyPressed(e)) {
       const distance = Math.hypot(e.x - this.from.x, e.y - this.from.y);
       if (distance > this.closeThreshold) {
         this.server.sendEventTo("broadcast", {
