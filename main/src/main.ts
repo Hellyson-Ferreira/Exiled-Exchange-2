@@ -126,6 +126,12 @@ let tray: AppTray;
         );
         uIOhook.start();
         console.log("uIOhook started");
+        if (process.platform === "darwin") {
+          // Input events that arrive while Node is shutting down crash the app
+          app.on("will-quit", () => {
+            uIOhook.stop();
+          });
+        }
         const port = await startServer(appUpdater, logger);
         // TODO: move up (currently crashes)
         logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`);
